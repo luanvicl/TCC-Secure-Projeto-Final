@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TCC Secure</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <img src="../assets/icon-128.png" alt="TCC Secure" class="logo">
+      <h1>TCC Secure</h1>
+      <p class="subtitle">Proteção contra Phishing</p>
+    </div>
+
+    <!-- Status atual da página -->
+    <div id="currentPageStatus" class="status-card">
+      <div class="status-indicator" id="statusIndicator">
+        <div class="spinner"></div>
+      </div>
+      <div class="status-text">
+        <h2 id="statusTitle">Verificando...</h2>
+        <p id="statusMessage">Analisando a página atual</p>
+      </div>
+    </div>
+
+    <!-- Botões de ação -->
+    <div class="actions">
+      <button id="detailsBtn" class="btn btn-secondary" style="display: none;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="16" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+        Detalhes
+      </button>
+      <button id="manualCheckBtn" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="9 11 12 14 22 4"></polyline>
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+        </svg>
+        Verificar Manualmente
+      </button>
+    </div>
+
+    <!-- Formulário de verificação manual -->
+    <div id="manualCheckForm" class="manual-form" style="display: none;">
+      <h3>Verificação Manual</h3>
+      <div class="form-group">
+        <label for="checkType">Tipo de verificação:</label>
+        <select id="checkType" class="input">
+          <option value="url">URL</option>
+          <option value="email">Conteúdo de E-mail</option>
+        </select>
+      </div>
+      
+      <div class="form-group" id="urlInputGroup">
+        <label for="urlInput">URL para verificar:</label>
+        <input type="text" id="urlInput" class="input" placeholder="https://exemplo.com">
+      </div>
+
+      <div class="form-group" id="emailInputGroup" style="display: none;">
+        <label for="emailContent">Conteúdo do e-mail:</label>
+        <textarea id="emailContent" class="input textarea" rows="4" placeholder="Cole aqui o conteúdo do e-mail"></textarea>
+        
+        <label for="emailRecipients">Destinatários (separados por vírgula):</label>
+        <input type="text" id="emailRecipients" class="input" placeholder="email1@exemplo.com, email2@exemplo.com">
+      </div>
+
+      <div class="form-actions">
+        <button id="cancelCheckBtn" class="btn btn-secondary">Cancelar</button>
+        <button id="submitCheckBtn" class="btn btn-primary">Verificar</button>
+      </div>
+    </div>
+
+    <!-- Detalhes da verificação -->
+    <div id="detailsPanel" class="details-panel" style="display: none;">
+      <h3>Resultados da Verificação</h3>
+      <div id="detailsContent" class="details-content">
+        <!-- Conteúdo será preenchido dinamicamente -->
+      </div>
+      <button id="closeDetailsBtn" class="btn btn-secondary">Fechar</button>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      <p>TCC 2025 - Luan Ladeira Victoni</p>
+      <p class="small">Ciências da Computação - UNIP</p>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
