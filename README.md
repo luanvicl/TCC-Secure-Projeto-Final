@@ -45,7 +45,6 @@ VERIFALIA_PASSWORD=sua_senha_verifalia
 EMAIL_LIST_VERIFY_KEY=sua_chave_emaillistverify
 ```
 
-> ⚠️ **Importante:** Verifique se as variáveis têm os mesmos nomes do código, incluindo o `EMAIL_LIST_VERIFY_KEY`.
 
 ---
 
