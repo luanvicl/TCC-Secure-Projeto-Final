@@ -8,14 +8,12 @@
 </head>
 <body>
   <div class="container">
-    <!-- Header -->
     <div class="header">
       <img src="../assets/icon-128.png" alt="TCC Secure" class="logo">
       <h1>TCC Secure</h1>
       <p class="subtitle">Proteção contra Phishing</p>
     </div>
 
-    <!-- Status atual da página -->
     <div id="currentPageStatus" class="status-card">
       <div class="status-indicator" id="statusIndicator">
         <div class="spinner"></div>
@@ -26,7 +24,6 @@
       </div>
     </div>
 
-    <!-- Botões de ação -->
     <div class="actions">
       <button id="detailsBtn" class="btn btn-secondary" style="display: none;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -45,7 +42,6 @@
       </button>
     </div>
 
-    <!-- Formulário de verificação manual -->
     <div id="manualCheckForm" class="manual-form" style="display: none;">
       <h3>Verificação Manual</h3>
       <div class="form-group">
@@ -72,16 +68,12 @@
       </div>
     </div>
 
-    <!-- Detalhes da verificação -->
     <div id="detailsPanel" class="details-panel" style="display: none;">
       <h3>Resultados da Verificação</h3>
-      <div id="detailsContent" class="details-content">
-        <!-- Conteúdo será preenchido dinamicamente -->
-      </div>
+      <div id="detailsContent" class="details-content"></div>
       <button id="closeDetailsBtn" class="btn btn-secondary">Fechar</button>
     </div>
 
-    <!-- Footer -->
     <div class="footer">
       <a href="http://localhost:8080" target="_blank" class="dashboard-link">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
