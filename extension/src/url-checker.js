@@ -15,31 +15,41 @@ setTimeout(async () => {
   if (currentUrl.startsWith('chrome://') || 
       currentUrl.startsWith('chrome-extension://') ||
       currentUrl.startsWith('about:')) {
+    console.log('[TCC Secure] URL interna do navegador - Ignorando verificação');
     return;
   }
 
-  console.log('Verificando URL:', currentUrl);
+  console.log('[TCC Secure] ========== INICIANDO VERIFICAÇÃO AUTOMÁTICA ==========');
+  console.log('[TCC Secure] URL:', currentUrl);
   
   try {
     const result = await checkUrlSafety(currentUrl);
     
     if (result && (result.veredito === 'Alerta Vermelho' || result.veredito === 'Alerta Amarelo')) {
-      showThreatNotification(result);
+      console.log('[TCC Secure] ⚠️ AMEAÇA DETECTADA ⚠️');
+      console.log('[TCC Secure] Veredito:', result.veredito);
+      console.log('[TCC Secure] Justificativa:', result.justificativa);
       
-      // Também enviar notificação do Chrome
+      // Abrir popup automaticamente (SEM notificação na página)
       chrome.runtime.sendMessage({
-        action: 'showNotification',
+        action: 'openPopupWithThreat',
         data: result
       });
+      console.log('[TCC Secure] Mensagem enviada para abrir popup automaticamente');
+    } else if (result) {
+      console.log('[TCC Secure] ✓ URL SEGURA - Nenhuma ameaça detectada');
+      console.log('[TCC Secure] Veredito:', result.veredito);
     }
   } catch (error) {
-    console.error('Erro ao verificar URL:', error);
+    console.error('[TCC Secure] ❌ Erro ao verificar URL:', error);
   }
+  console.log('[TCC Secure] ========== VERIFICAÇÃO CONCLUÍDA ==========');
 }, CHECK_DELAY);
 
 async function checkUrlSafety(url) {
   try {
-    const response = await fetch(`${BACKEND_URL}/api/check-url`, {
+    console.log('[TCC Secure] Enviando requisição para backend...');
+    const response = await fetch(`${BACKEND_URL}/api/check/aggregate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -48,12 +58,16 @@ async function checkUrlSafety(url) {
     });
 
     if (!response.ok) {
+      console.error('[TCC Secure] Resposta do servidor com erro:', response.status);
       throw new Error('Erro na resposta do servidor');
     }
 
-    return await response.json();
+    const result = await response.json();
+    console.log('[TCC Secure] Resposta do backend recebida:', result.veredito);
+    return result;
   } catch (error) {
-    console.error('Erro ao conectar com backend:', error);
+    console.error('[TCC Secure] Erro ao conectar com backend:', error);
+    console.error('[TCC Secure] Verifique se o backend está rodando em', BACKEND_URL);
     return null;
   }
 }

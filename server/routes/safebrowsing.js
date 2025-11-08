@@ -20,7 +20,7 @@ const API_KEY = process.env.SAFE_BROWSING_KEY;
  * Verifica URL usando Google Safe Browsing API
  */
 router.post('/', async (req, res) => {
-  const { url } = req.body;
+  let { url } = req.body;
 
   // Validar credenciais
   if (!API_KEY) {
@@ -36,8 +36,14 @@ router.post('/', async (req, res) => {
     });
   }
 
+  // Normalizar URL - Google Safe Browsing exige protocolo
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    url = 'https://' + url;
+  }
+
   try {
     logger.apiCall('SafeBrowsing', 'threatMatches:find');
+    logger.debug(`[SafeBrowsing] Verificando URL: ${url}`);
 
     // Google Safe Browsing API v4 - Endpoint threatMatches:find
     const response = await axios.post(

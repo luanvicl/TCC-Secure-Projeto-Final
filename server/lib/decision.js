@@ -1,51 +1,15 @@
-// TCC Secure - Algoritmo de Decisão
-// Autor: Luan Ladeira Victoni
-// Analisa resultados agregados e determina veredito final
-
-/**
- * ALGORITMO DE DECISÃO - TCC SECURE
- * 
- * Este algoritmo combina os resultados de múltiplas APIs de segurança
- * para fornecer um veredito unificado.
- * 
- * REGRAS ATUAIS (podem ser modificadas conforme necessário):
- * 
- * 1. ALERTA VERMELHO (Perigo confirmado):
- *    - 2 ou mais serviços indicam ameaça confirmada
- *    - OU VirusTotal com 3+ engines positivos
- *    - OU PhishTank com URL verificada como phishing
- * 
- * 2. ALERTA AMARELO (Suspeita moderada):
- *    - 1 serviço indica ameaça
- *    - OU VirusTotal com 1-2 engines positivos
- * 
- * 3. SEGURANÇA OK (Nenhuma ameaça detectada):
- *    - Nenhum serviço detectou ameaças
- *    - OU todos os serviços retornaram erro/não configurado
- */
-
 class DecisionEngine {
-  /**
-   * Limites configuráveis do algoritmo
-   * IMPORTANTE: Ajuste estes valores conforme necessário
-   */
   static THRESHOLDS = {
-    VT_HIGH_RISK: 3,      // VirusTotal: 3+ engines = alto risco
-    VT_MEDIUM_RISK: 1,    // VirusTotal: 1-2 engines = risco moderado
-    MIN_SERVICES_RED: 2,  // Mínimo de serviços para alerta vermelho
-    MIN_SERVICES_YELLOW: 1 // Mínimo de serviços para alerta amarelo
+    VT_HIGH_RISK: 3,
+    VT_MEDIUM_RISK: 1,
+    MIN_SERVICES_RED: 2,
+    MIN_SERVICES_YELLOW: 1
   };
 
-  /**
-   * Analisa os resultados agregados de todas as APIs
-   * @param {Object} detalhes - Objeto com resultados de cada serviço
-   * @returns {Object} - { veredito, justificativa }
-   */
   static analyzeResults(detalhes) {
     const threats = this.detectThreats(detalhes);
     const threatCount = threats.confirmed + threats.suspected;
 
-    // REGRA 1: Alerta Vermelho
     if (threats.confirmed >= this.THRESHOLDS.MIN_SERVICES_RED) {
       return {
         veredito: 'Alerta Vermelho',
@@ -53,15 +17,6 @@ class DecisionEngine {
       };
     }
 
-    // REGRA 2: PhishTank verificado = vermelho imediato
-    if (threats.phishtank_verified) {
-      return {
-        veredito: 'Alerta Vermelho',
-        justificativa: 'PERIGO: URL confirmada como phishing pelo PhishTank'
-      };
-    }
-
-    // REGRA 3: VirusTotal alto risco = vermelho
     if (threats.vt_positives >= this.THRESHOLDS.VT_HIGH_RISK) {
       return {
         veredito: 'Alerta Vermelho',
@@ -69,7 +24,6 @@ class DecisionEngine {
       };
     }
 
-    // REGRA 4: Alerta Amarelo (suspeita)
     if (threatCount >= this.THRESHOLDS.MIN_SERVICES_YELLOW || threats.vt_positives > 0) {
       return {
         veredito: 'Alerta Amarelo',
@@ -77,29 +31,21 @@ class DecisionEngine {
       };
     }
 
-    // REGRA 5: Segurança OK
     return {
       veredito: 'Segurança OK',
-      justificativa: 'Nenhuma ameaça detectada pelos serviços de segurança'
+      justificativa: 'Nenhuma ameaça detectada'
     };
   }
 
-  /**
-   * Detecta ameaças em cada serviço
-   * @param {Object} detalhes - Resultados normalizados
-   * @returns {Object} - Contadores de ameaças
-   */
   static detectThreats(detalhes) {
     const threats = {
-      confirmed: 0,      // Ameaças confirmadas
-      suspected: 0,      // Ameaças suspeitas
-      vt_positives: 0,   // Positivos do VirusTotal
-      phishtank_verified: false,
-      services: []       // Lista de serviços que detectaram
+      confirmed: 0,
+      suspected: 0,
+      vt_positives: 0,
+      services: []
     };
 
-    // VirusTotal
-    if (detalhes.VirusTotal && detalhes.VirusTotal.status === 'ok') {
+    if (detalhes.VirusTotal && detalhes.VirusTotal.status === 'ok' && detalhes.VirusTotal.data) {
       const positives = detalhes.VirusTotal.data.positives || 0;
       threats.vt_positives = positives;
 
@@ -112,21 +58,66 @@ class DecisionEngine {
       }
     }
 
-    // PhishTank
-    if (detalhes.PhishTank && detalhes.PhishTank.status === 'ok') {
-      if (detalhes.PhishTank.data.in_database) {
-        if (detalhes.PhishTank.data.verified) {
-          threats.confirmed++;
-          threats.phishtank_verified = true;
-          threats.services.push('PhishTank (verificado)');
-        } else {
-          threats.suspected++;
-          threats.services.push('PhishTank (suspeita)');
-        }
+    const emailAPIs = ['AbstractAPI', 'Verifalia', 'EmailListVerify'];
+    const emailResults = {
+      green: 0,
+      yellow: 0,
+      red: 0,
+      totalAPIs: 0
+    };
+
+    emailAPIs.forEach(apiName => {
+      if (detalhes[apiName] && detalhes[apiName].status === 'ok' && detalhes[apiName].data.emails) {
+        const emails = detalhes[apiName].data.emails;
+        emailResults.totalAPIs++;
+        
+        emails.forEach(email => {
+          if (email.safetyLevel === 'green') {
+            emailResults.green++;
+          } else if (email.safetyLevel === 'yellow') {
+            emailResults.yellow++;
+          } else if (email.safetyLevel === 'red') {
+            emailResults.red++;
+          }
+        });
       }
+    });
+
+    // Lógica de decisão baseada em consenso das APIs
+    if (emailResults.totalAPIs >= 2) {
+      // Se 2+ APIs dizem vermelho, confirmar ameaça
+      if (emailResults.red >= 2) {
+        threats.confirmed++;
+        threats.services.push(`E-mail de alto risco (${emailResults.red}/${emailResults.totalAPIs} APIs)`);
+      }
+      // Se maioria é vermelho (mais de 50%), confirmar ameaça
+      else if (emailResults.red > emailResults.totalAPIs / 2) {
+        threats.confirmed++;
+        threats.services.push(`E-mail de alto risco (${emailResults.red}/${emailResults.totalAPIs} APIs)`);
+      }
+      // Se 2+ APIs dizem amarelo E nenhum verde, suspeito
+      else if (emailResults.yellow >= 2 && emailResults.green === 0) {
+        threats.suspected++;
+        threats.services.push(`E-mail com problemas (${emailResults.yellow}/${emailResults.totalAPIs} APIs)`);
+      }
+      // Se 1 vermelho + 1 amarelo E nenhum verde, suspeito
+      else if (emailResults.red >= 1 && emailResults.yellow >= 1 && emailResults.green === 0) {
+        threats.suspected++;
+        threats.services.push('E-mail com indicadores de risco');
+      }
+      // Se maioria é verde (mais de 50%), não marcar como ameaça
+      // Isso garante que e-mails válidos não sejam marcados incorretamente
+    }
+    // Se apenas 1 API respondeu
+    else if (emailResults.totalAPIs === 1) {
+      // Só marcar como ameaça se for vermelho
+      if (emailResults.red >= 1) {
+        threats.suspected++;
+        threats.services.push('E-mail potencialmente perigoso');
+      }
+      // Não marcar amarelo de apenas 1 API como ameaça
     }
 
-    // Google Safe Browsing
     if (detalhes.SafeBrowsing && detalhes.SafeBrowsing.status === 'ok') {
       if (detalhes.SafeBrowsing.data.threat_detected) {
         threats.confirmed++;
@@ -134,7 +125,6 @@ class DecisionEngine {
       }
     }
 
-    // Spamhaus
     if (detalhes.Spamhaus && detalhes.Spamhaus.status === 'ok') {
       if (detalhes.Spamhaus.data.listed) {
         threats.confirmed++;
@@ -145,12 +135,6 @@ class DecisionEngine {
     return threats;
   }
 
-  /**
-   * Constrói justificativa detalhada
-   * @param {Object} threats - Objeto de ameaças
-   * @param {string} prefix - Prefixo da mensagem
-   * @returns {string} - Justificativa formatada
-   */
   static buildJustification(threats, prefix) {
     if (threats.services.length === 0) {
       return prefix;
@@ -162,23 +146,3 @@ class DecisionEngine {
 }
 
 export default DecisionEngine;
-
-/**
- * PARA MODIFICAR O ALGORITMO:
- * 
- * 1. Ajustar THRESHOLDS:
- *    - Aumente VT_HIGH_RISK para ser mais tolerante
- *    - Diminua para ser mais rigoroso
- * 
- * 2. Adicionar novas regras:
- *    - Insira condicionais adicionais em analyzeResults()
- *    - Mantenha a ordem: mais crítico primeiro
- * 
- * 3. Adicionar novos serviços:
- *    - Inclua detecção em detectThreats()
- *    - Atualize a lógica de contagem
- * 
- * 4. Criar níveis customizados:
- *    - Adicione novos vereditos (ex: "Alerta Laranja")
- *    - Ajuste as condições conforme necessário
- */

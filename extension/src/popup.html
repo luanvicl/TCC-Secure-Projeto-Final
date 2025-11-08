@@ -22,7 +22,7 @@
       </div>
       <div class="status-text">
         <h2 id="statusTitle">Verificando...</h2>
-        <p id="statusMessage">Analisando a página atual</p>
+        <p id="statusMessage">Analisando a segurança da página atual</p>
       </div>
     </div>
 
@@ -52,7 +52,7 @@
         <label for="checkType">Tipo de verificação:</label>
         <select id="checkType" class="input">
           <option value="url">URL</option>
-          <option value="email">Conteúdo de E-mail</option>
+          <option value="email">Destinatários de E-mail</option>
         </select>
       </div>
       
@@ -62,9 +62,6 @@
       </div>
 
       <div class="form-group" id="emailInputGroup" style="display: none;">
-        <label for="emailContent">Conteúdo do e-mail:</label>
-        <textarea id="emailContent" class="input textarea" rows="4" placeholder="Cole aqui o conteúdo do e-mail"></textarea>
-        
         <label for="emailRecipients">Destinatários (separados por vírgula):</label>
         <input type="text" id="emailRecipients" class="input" placeholder="email1@exemplo.com, email2@exemplo.com">
       </div>
@@ -86,6 +83,13 @@
 
     <!-- Footer -->
     <div class="footer">
+      <a href="http://localhost:8080" target="_blank" class="dashboard-link">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="9" y1="3" x2="9" y2="21"></line>
+        </svg>
+        Abrir Dashboard
+      </a>
       <p>TCC 2025 - Luan Ladeira Victoni</p>
       <p class="small">Ciências da Computação - UNIP</p>
     </div>

@@ -15,13 +15,11 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Middleware de logging HTTP
 app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
     const duration = Date.now() - start;
     logger.http(req.method, req.path, res.statusCode);
-    logger.debug(`Tempo de resposta: ${duration}ms`);
   });
   next();
 });
@@ -33,49 +31,39 @@ app.use(express.static(path.join(__dirname, '../public')));
 
 // Importar rotas
 import virusTotalRoute from './routes/virustotal.js';
-import phishTankRoute from './routes/phishtank.js';
 import safeBrowsingRoute from './routes/safebrowsing.js';
 import spamhausRoute from './routes/spamhaus.js';
-import emailReaderRoute from './routes/emailReader.js';
+import abstractApiRoute from './routes/abstractapi.js';
+import verifaliaRoute from './routes/verifalia.js';
+import emailListVerifyRoute from './routes/emaillistverify.js';
 
-// Registrar rotas
 app.use('/api/check/virustotal', virusTotalRoute);
-app.use('/api/check/phishtank', phishTankRoute);
 app.use('/api/check/safebrowsing', safeBrowsingRoute);
 app.use('/api/check/spamhaus', spamhausRoute);
-app.use('/api/check/email', emailReaderRoute);
+app.use('/api/check/abstractapi', abstractApiRoute);
+app.use('/api/check/verifalia', verifaliaRoute);
+app.use('/api/check/emaillistverify', emailListVerifyRoute);
 
-// Rota agregadora - chama todas as APIs e retorna veredito
-app.post('/api/check/aggregate', async (req, res) => {
-  const { url, content, recipients } = req.body;
+// Rota simplificada para verificação automática de URL (usada pela extensão)
+app.post('/api/check-url', async (req, res) => {
+  const { url } = req.body;
 
-  logger.info(`[AGGREGATE] Iniciando verificação agregada para: ${url || 'conteúdo de e-mail'}`);
+  if (!url) {
+    return res.status(400).json({ error: 'URL é obrigatória' });
+  }
+
+  logger.info(`[CHECK-URL] Verificação automática de URL: ${url}`);
 
   try {
     const axios = (await import('axios')).default;
     const baseURL = `http://localhost:${PORT}`;
     
     // Fazer chamadas paralelas para todas as APIs
-    const promises = [];
-    
-    if (url) {
-      // Verificação de URL
-      promises.push(
-        axios.post(`${baseURL}/api/check/virustotal`, { url }).catch(e => ({ data: { status: 'error', error: e.message } })),
-        axios.post(`${baseURL}/api/check/phishtank`, { url }).catch(e => ({ data: { status: 'error', error: e.message } })),
-        axios.post(`${baseURL}/api/check/safebrowsing`, { url }).catch(e => ({ data: { status: 'error', error: e.message } })),
-        axios.post(`${baseURL}/api/check/spamhaus`, { url }).catch(e => ({ data: { status: 'error', error: e.message } }))
-      );
-    }
-
-    if (content || recipients) {
-      // Verificação de e-mail
-      promises.push(
-        axios.post(`${baseURL}/api/check/email`, { content, recipients }).catch(e => ({ data: { status: 'error', error: e.message } }))
-      );
-    }
-
-    const results = await Promise.all(promises);
+    const results = await Promise.all([
+      axios.post(`${baseURL}/api/check/virustotal`, { url }).catch(e => ({ data: { status: 'error', error: e.message } })),
+      axios.post(`${baseURL}/api/check/safebrowsing`, { url }).catch(e => ({ data: { status: 'error', error: e.message } })),
+      axios.post(`${baseURL}/api/check/spamhaus`, { url }).catch(e => ({ data: { status: 'error', error: e.message } }))
+    ]);
 
     // Normalizar resultados
     const detalhes = {};
@@ -89,7 +77,7 @@ app.post('/api/check/aggregate', async (req, res) => {
     const { default: decision } = await import('./lib/decision.js');
     const veredito = decision.analyzeResults(detalhes);
 
-    logger.info(`[AGGREGATE] Veredito: ${veredito.veredito}`);
+    logger.info(`[CHECK-URL] Veredito: ${veredito.veredito}`);
 
     res.json({
       veredito: veredito.veredito,
@@ -99,8 +87,101 @@ app.post('/api/check/aggregate', async (req, res) => {
     });
 
   } catch (error) {
-    logger.error(`[AGGREGATE] Erro: ${error.message}`);
+    logger.error(`[CHECK-URL] Erro ao verificar URL: ${error.message}`);
+    res.status(500).json({ error: 'Erro ao verificar URL' });
+  }
+});
+
+// ===============================================
+// 🔹 ROTA AGREGADORA CORRIGIDA (Principal)
+// ===============================================
+app.post('/api/check/aggregate', async (req, res) => {
+  const { url, recipients } = req.body;
+  const isEmailCheck = !!recipients && (!url || recipients.length > 0);
+
+  logger.info(`[AGGREGATE] Iniciando verificação agregada (${isEmailCheck ? 'E-mail' : 'URL'})`);
+
+  try {
+    const axios = (await import('axios')).default;
+    const baseURL = `http://localhost:${PORT}`;
+    const promises = [];
+
+    // ======================
+    // 🔹 Verificação de URL
+    // ======================
+    if (!isEmailCheck && url) {
+      promises.push(
+        axios.post(`${baseURL}/api/check/virustotal`, { url })
+          .catch(e => ({ data: { status: 'error', error: e.message, source: 'VirusTotal' } })),
+
+        axios.post(`${baseURL}/api/check/safebrowsing`, { url })
+          .catch(e => ({ data: { status: 'error', error: e.message, source: 'SafeBrowsing' } })),
+
+        axios.post(`${baseURL}/api/check/spamhaus`, { url })
+          .catch(e => ({ data: { status: 'error', error: e.message, source: 'Spamhaus' } }))
+      );
+    }
+
+    // ==========================
+    // 🔹 Verificação de E-MAILS
+    // ==========================
+    if (isEmailCheck && recipients) {
+      const arr = Array.isArray(recipients) ? recipients : [recipients];
+      const emailList = arr.map(e => String(e).trim()).filter(e => /.+@.+\..+/.test(e));
+      const uniqueEmails = [...new Set(emailList)];
+
+      logger.info(`[AGGREGATE] Emails a verificar: ${uniqueEmails.join(', ') || 'nenhum'}`);
+
+      if (uniqueEmails.length > 0) {
+        promises.push(
+          axios.post(`${baseURL}/api/check/abstractapi`, { emails: uniqueEmails })
+            .catch(e => ({ data: { status: 'error', error: e.message, source: 'AbstractAPI' } })),
+
+          axios.post(`${baseURL}/api/check/verifalia`, { emails: uniqueEmails })
+            .catch(e => ({ data: { status: 'error', error: e.message, source: 'Verifalia' } })),
+
+          axios.post(`${baseURL}/api/check/emaillistverify`, { emails: uniqueEmails })
+            .catch(e => ({ data: { status: 'error', error: e.message, source: 'EmailListVerify' } }))
+        );
+      }
+    }
+
+    // =====================
+    // 🔹 Execução paralela
+    // =====================
+    const results = await Promise.all(promises);
+    const detalhes = {};
+
+    results.forEach(result => {
+      if (result.data && result.data.source) {
+        detalhes[result.data.source] = result.data;
+      }
+    });
+
+    // =====================
+    // 🔹 Aplicar decisão
+    // =====================
+    const { default: decision } = await import('./lib/decision.js');
+    const veredito = decision.analyzeResults(detalhes);
+
+    // =====================
+    // 🔹 Resultado final
+    // =====================
+    res.json({
+      tipo: isEmailCheck ? 'email' : 'url', // 👈 ESSENCIAL para o popup.js
+      veredito: veredito.veredito,
+      justificativa: veredito.justificativa,
+      detalhes,
+      timestamp: new Date().toISOString()
+    });
+
+    logger.info(`[AGGREGATE] ✅ Veredito: ${veredito.veredito}`);
+
+  } catch (error) {
+    logger.error(`[AGGREGATE] ❌ Erro: ${error.message}`);
+
     res.status(500).json({
+      tipo: isEmailCheck ? 'email' : 'url',
       veredito: 'Erro',
       justificativa: 'Erro ao processar verificação agregada',
       error: error.message
@@ -108,7 +189,9 @@ app.post('/api/check/aggregate', async (req, res) => {
   }
 });
 
-// Rota para status do backend
+// ===============================================
+// 🔹 STATUS DO BACKEND E CHAVES CONFIGURADAS
+// ===============================================
 app.get('/api/status', async (req, res) => {
   const fs = (await import('fs')).default;
   const logsPath = path.join(__dirname, '../logs/notas.log');
@@ -124,20 +207,17 @@ app.get('/api/status', async (req, res) => {
     timestamp: new Date().toISOString(),
     environment: {
       VT_API_KEY: process.env.VT_API_KEY ? 'Configurada' : 'NÃO CONFIGURADA',
-      PHISHTANK_API_KEY: process.env.PHISHTANK_API_KEY ? 'Configurada' : 'NÃO CONFIGURADA',
       SAFE_BROWSING_KEY: process.env.SAFE_BROWSING_KEY ? 'Configurada' : 'NÃO CONFIGURADA',
-      SPAMHAUS_KEY: process.env.SPAMHAUS_KEY ? 'Configurada' : 'Opcional'
+      SPAMHAUS_KEY: process.env.SPAMHAUS_KEY ? 'Configurada' : 'Opcional',
+      ABSTRACTAPI_KEY: process.env.ABSTRACTAPI_KEY ? 'Configurada' : 'NÃO CONFIGURADA',
+      VERIFALIA_USERNAME: process.env.VERIFALIA_USERNAME ? 'Configurada' : 'NÃO CONFIGURADA',
+      VERIFALIA_PASSWORD: process.env.VERIFALIA_PASSWORD ? 'Configurada' : 'NÃO CONFIGURADA',
+      EMAIL_LIST_VERIFY_KEY: process.env.EMAIL_LIST_VERIFY_KEY ? 'Configurada' : 'NÃO CONFIGURADA'
     },
     recentLogs
   });
 });
 
-// Rota para servir página web (dashboard)
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, '../public/index.html'));
-});
-
-// Iniciar servidor
 app.listen(PORT, () => {
   logger.separator();
   logger.success(`TCC SECURE BACKEND INICIADO`);
@@ -147,12 +227,13 @@ app.listen(PORT, () => {
   logger.info(`API: http://localhost:${PORT}/api/*`);
   logger.separator();
   
-  // Status das credenciais
   const credentials = [
     { name: 'VirusTotal', key: process.env.VT_API_KEY },
-    { name: 'PhishTank', key: process.env.PHISHTANK_API_KEY },
     { name: 'SafeBrowsing', key: process.env.SAFE_BROWSING_KEY },
-    { name: 'Spamhaus', key: process.env.SPAMHAUS_KEY }
+    { name: 'Spamhaus', key: process.env.SPAMHAUS_KEY },
+    { name: 'AbstractAPI', key: process.env.ABSTRACTAPI_KEY },
+    { name: 'Verifalia', key: process.env.VERIFALIA_USERNAME && process.env.VERIFALIA_PASSWORD },
+    { name: 'EmailListVerify', key: process.env.EMAIL_LIST_VERIFY_KEY }
   ];
   
   credentials.forEach(({ name, key }) => {
@@ -165,5 +246,3 @@ app.listen(PORT, () => {
   
   logger.separator();
 });
-
-export default app;

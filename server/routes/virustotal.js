@@ -37,13 +37,16 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    logger.apiCall('VirusTotal', 'v2/url/report');
+    logger.apiCall('VirusTotal', 'v3/urls');
 
-    // VirusTotal API v2 - Endpoint de verificação de URL
-    const response = await axios.get('https://www.virustotal.com/vtapi/v2/url/report', {
-      params: {
-        apikey: API_KEY,
-        resource: url || content
+    // Primeiro, fazer encode da URL
+    const urlToCheck = url || content;
+    const urlId = Buffer.from(urlToCheck).toString('base64').replace(/=/g, '');
+
+    // VirusTotal API v3 - Endpoint de análise de URL
+    const response = await axios.get(`https://www.virustotal.com/api/v3/urls/${urlId}`, {
+      headers: {
+        'x-apikey': API_KEY
       },
       timeout: 10000
     });
@@ -54,6 +57,40 @@ router.post('/', async (req, res) => {
     res.json(normalized);
 
   } catch (error) {
+    // Se a URL não foi encontrada (404), submeter para análise
+    if (error.response && error.response.status === 404) {
+      try {
+        logger.apiCall('VirusTotal', 'v3/urls [submit]');
+        
+        const submitResponse = await axios.post(
+          'https://www.virustotal.com/api/v3/urls',
+          new URLSearchParams({ url: url || content }),
+          {
+            headers: {
+              'x-apikey': API_KEY,
+              'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            timeout: 10000
+          }
+        );
+
+        // URL submetida com sucesso, retornar como "em análise"
+        return res.json({
+          source: 'VirusTotal',
+          status: 'ok',
+          data: {
+            positives: 0,
+            total: 0,
+            message: 'URL submetida para análise. Aguarde alguns minutos e tente novamente.'
+          },
+          timestamp: new Date().toISOString()
+        });
+      } catch (submitError) {
+        logger.apiError('VirusTotal', submitError);
+        return res.json(normalizer.normalizeError('VirusTotal', submitError));
+      }
+    }
+    
     logger.apiError('VirusTotal', error);
     res.json(normalizer.normalizeError('VirusTotal', error));
   }
@@ -62,7 +99,7 @@ router.post('/', async (req, res) => {
 export default router;
 
 /**
- * DOCUMENTAÇÃO VIRUSTOTAL API:
+ * DOCUMENTAÇÃO VIRUSTOTAL API v3:
  * https://developers.virustotal.com/reference/overview
  * 
  * COMO OBTER A CHAVE:
@@ -74,6 +111,9 @@ export default router;
  * - 4 requisições por minuto
  * - 500 requisições por dia
  * 
- * IMPORTANTE: A API v2 está em processo de deprecação.
- * Para uso em produção, migrar para v3.
+ * API v3 ENDPOINTS:
+ * - GET /api/v3/urls/{id} - Obter relatório de URL
+ * - POST /api/v3/urls - Submeter URL para análise
+ * 
+ * AUTENTICAÇÃO: Header x-apikey
  */

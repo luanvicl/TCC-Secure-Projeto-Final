@@ -13,7 +13,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true; // Manter canal aberto
   }
 
-  // Mostrar notificação do Chrome
+  // Abrir popup automaticamente quando detectar ameaça
+  if (request.action === 'openPopupWithThreat') {
+    handleThreatDetected(request.data);
+    return true;
+  }
+
+  // Mostrar notificação do Chrome (mantido para compatibilidade)
   if (request.action === 'showNotification') {
     showChromeNotification(request.data);
   }
@@ -62,6 +68,29 @@ chrome.runtime.onInstalled.addListener((details) => {
     console.log('TCC Secure atualizado para versão:', chrome.runtime.getManifest().version);
   }
 });
+
+async function handleThreatDetected(threatData) {
+  try {
+    console.log('[TCC Secure] Ameaça detectada:', threatData.veredito);
+    console.log('[TCC Secure] Justificativa:', threatData.justificativa);
+    
+    // Armazenar dados da ameaça para o popup usar
+    await chrome.storage.local.set({
+      autoThreatDetection: {
+        data: threatData,
+        timestamp: Date.now()
+      }
+    });
+    console.log('[TCC Secure] Dados armazenados no storage local');
+
+    // Abrir popup automaticamente (SEM notificação nativa do Chrome)
+    await chrome.action.openPopup();
+    console.log('[TCC Secure] Popup aberto automaticamente');
+
+  } catch (error) {
+    console.error('[TCC Secure] Erro ao abrir popup:', error);
+  }
+}
 
 function showChromeNotification(result) {
   const isRedAlert = result.veredito === 'Alerta Vermelho';

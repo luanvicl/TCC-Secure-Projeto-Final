@@ -1,339 +1,129 @@
-# TCC Secure - Sistema de Detecção de Phishing
+# 🛡️ TCC Secure — Detector de Phishing
 
-**Trabalho de Conclusão de Curso - 2025**  
-**Autor:** Luan Ladeira Victoni  
-**Curso:** Ciências da Computação  
-**Instituição:** UNIP (Universidade Paulista)
+Sistema completo para **verificação de URLs e e-mails** contra ameaças de *phishing*, integrando múltiplas APIs de segurança.  
+Desenvolvido como projeto de TCC por **Luan Ladeira Victoni** — Curso de **Ciência da Computação (UNIP)**.
 
 ---
 
-## 📋 Sobre o Projeto
+## 🚀 Como Iniciar o Projeto
 
-O **TCC Secure** é uma extensão de navegador (Chrome/Edge) que auxilia usuários inexperientes ou idosos a detectar tentativas de phishing em URLs e conteúdos de e-mail. O sistema utiliza múltiplas APIs de segurança reconhecidas mundialmente para fornecer análises precisas e vereditos fáceis de entender através de um sistema de cores semafórico.
+### 🧩 Backend
+Execute o servidor responsável por integrar as APIs e aplicar as regras de decisão:
 
-### Principais Características
+```bash
+node server/index.js
+```
 
-- ✅ **Extensão de Navegador**: Manifest V3 para Chrome e Edge
-- ✅ **Backend Node.js**: Proxy seguro para APIs externas
-- ✅ **Múltiplas Fontes**: VirusTotal, PhishTank, Safe Browsing, Spamhaus
-- ✅ **Algoritmo de Decisão**: Análise agregada com vereditos claros
-- ✅ **Sistema de Logs**: Registro detalhado de todas as operações
-- ✅ **Dashboard Local**: Interface web para monitoramento e controle
+O backend ficará disponível em:  
+👉 [http://localhost:3000](http://localhost:3000)
 
 ---
 
-## 🚀 Pré-requisitos
-
-- **Node.js** versão 16 ou superior ([Download](https://nodejs.org/))
-- **npm** (incluído com Node.js)
-- Navegador **Chrome** ou **Edge**
-- Credenciais de API (veja seção de Configuração)
-
----
-
-## ⚙️ Configuração Inicial
-
-### 1. Clonar o Repositório
-
-```bash
-git clone <URL_DO_REPOSITORIO>
-cd TCC-Secure
-```
-
-### 2. Instalar Dependências
-
-```bash
-npm install
-```
-
-### 3. Configurar Variáveis de Ambiente
-
-**IMPORTANTE:** As credenciais de API NUNCA devem ser incluídas no código-fonte.
-
-1. Copie o arquivo de exemplo:
-```bash
-cp .env.example .env
-```
-
-2. Edite o arquivo `.env` e adicione suas chaves de API:
-
-```env
-VT_API_KEY=sua_chave_virustotal_aqui
-PHISHTANK_API_KEY=sua_chave_phishtank_aqui
-SAFE_BROWSING_KEY=sua_chave_safebrowsing_aqui
-```
-
-#### Como Obter as Chaves de API:
-
-**VirusTotal:**
-- Acesse: https://www.virustotal.com/
-- Crie uma conta gratuita
-- Vá em Perfil → API Key
-- Copie a chave e adicione no `.env`
-
-**PhishTank:**
-- Acesse: https://www.phishtank.com/api_info.php
-- Solicite API key mencionando uso educacional/TCC
-- Adicione no `.env` quando receber
-
-**Google Safe Browsing:**
-- Acesse: https://console.cloud.google.com/
-- Crie um projeto ou selecione existente
-- Ative a Safe Browsing API
-- Crie credenciais (API Key)
-- Adicione no `.env`
-
-**Spamhaus (Opcional):**
-- Usa DNS público por padrão (gratuito para uso acadêmico)
-- Para uso comercial: https://www.spamhaus.org/
-
-### 4. Usando GitHub Secrets (Alternativa Segura)
-
-Se você publicar o projeto no GitHub, use Secrets em vez de `.env`:
-
-1. Vá para Settings → Secrets and variables → Actions
-2. Adicione cada variável como um secret separado
-3. No repositório local, use variáveis de ambiente do sistema
-
-**Linux/Mac:**
-```bash
-export VT_API_KEY="sua_chave_aqui"
-export PHISHTANK_API_KEY="sua_chave_aqui"
-export SAFE_BROWSING_KEY="sua_chave_aqui"
-```
-
-**Windows PowerShell:**
-```powershell
-$env:VT_API_KEY="sua_chave_aqui"
-$env:PHISHTANK_API_KEY="sua_chave_aqui"
-$env:SAFE_BROWSING_KEY="sua_chave_aqui"
-```
-
-**Windows CMD:**
-```cmd
-set VT_API_KEY=sua_chave_aqui
-set PHISHTANK_API_KEY=sua_chave_aqui
-set SAFE_BROWSING_KEY=sua_chave_aqui
-```
-
----
-
-## 🎯 Como Usar
-
-### Iniciar o Backend
+### 💻 Frontend
+Interface do dashboard e painel de visualização:
 
 ```bash
 npm run dev
 ```
 
-O servidor iniciará em `http://localhost:3000` e mostrará:
-- Status do servidor
-- Credenciais configuradas
-- Dashboard disponível
+Por padrão, roda em:  
+👉 [http://localhost:8080](http://localhost:8080)
 
-### Instalar a Extensão
+---
 
-**Opção 1: Modo Desenvolvedor (Recomendado para testes)**
+## 🔑 Configuração das Chaves de API
 
-1. Abra Chrome/Edge
-2. Acesse `chrome://extensions/` (ou `edge://extensions/`)
-3. Ative **"Modo do desenvolvedor"** (canto superior direito)
-4. Clique em **"Carregar sem compactação"**
-5. Selecione a pasta `extension/` do projeto
-6. A extensão aparecerá na barra de ferramentas
+Crie um arquivo `.env` na raiz do projeto com as credenciais abaixo  
+(baseando-se no modelo `.env.example`):
 
-**Opção 2: Gerar arquivo .zip**
-
-```bash
-npm run build-extension
+```env
+VT_API_KEY=sua_chave_virustotal
+SAFE_BROWSING_KEY=sua_chave_google
+ABSTRACTAPI_KEY=sua_chave_abstractapi
+VERIFALIA_USERNAME=seu_usuario_verifalia
+VERIFALIA_PASSWORD=sua_senha_verifalia
+EMAIL_LIST_VERIFY_KEY=sua_chave_emaillistverify
 ```
 
-O arquivo `.zip` será gerado em `dist/tcc-secure-extension.zip`
-
-### Usar a Extensão
-
-1. **Verificação Automática:**
-   - Navegue para qualquer página
-   - Clique no ícone da extensão
-   - Veja o veredito instantâneo
-
-2. **Verificação Manual:**
-   - Clique no ícone da extensão
-   - Clique em "Verificar Manualmente"
-   - Escolha verificar URL ou E-mail
-   - Cole o conteúdo e clique em "Verificar"
-
-3. **Ver Detalhes:**
-   - Após qualquer verificação
-   - Clique em "Detalhes"
-   - Veja análise completa de cada serviço
+> ⚠️ **Importante:** Verifique se as variáveis têm os mesmos nomes do código, incluindo o `EMAIL_LIST_VERIFY_KEY`.
 
 ---
 
-## 📊 Dashboard Local
+## 🧠 APIs Integradas
 
-Acesse `http://localhost:3000` para:
-- Ver status do backend
-- Monitorar logs em tempo real
-- Baixar extensão empacotada
-- Ver estatísticas de uso
-- Ler documentação integrada
+### 🔍 Verificação de URLs
+| Serviço | Função Principal |
+|----------|------------------|
+| **VirusTotal** | Análise de ameaças com base em múltiplos mecanismos antivírus |
+| **Google Safe Browsing** | Detecção de sites de phishing e malware conhecidos |
+| **Spamhaus** | Checagem de listagem em blacklists e reputação de domínios |
 
----
-
-## 🧪 Testes
-
-### URLs de Teste Públicas
-
-Para testar o sistema, use estas URLs públicas conhecidas:
-
-**URLs Seguras:**
-- `https://www.google.com`
-- `https://www.github.com`
-- `https://www.microsoft.com`
-
-**URLs de Teste de Phishing (SINTÉTICAS - NÃO MALICIOSAS):**
-- Consulte o arquivo `EXEMPLOS_TESTES.md` para lista completa
-- NUNCA teste com URLs de phishing reais
-
-### Executar Testes Unitários
-
-```bash
-npm run test
-```
+### ✉️ Verificação de E-mails
+| Serviço | Função Principal |
+|----------|------------------|
+| **AbstractAPI** | Validação de estrutura, domínio e reputação do e-mail |
+| **Verifalia** | Teste real de entregabilidade e classificação de risco |
+| **EmailListVerify** | Verificação de existência e integridade da caixa de entrada |
 
 ---
 
-## 📁 Estrutura do Projeto
+## 🌐 Extensão Chrome
+
+1. Gere a versão da extensão:
+   ```bash
+   node scripts/build-extension.js
+   ```
+2. Acesse `chrome://extensions/`
+3. Ative **Modo do Desenvolvedor**
+4. Clique em **Carregar sem compactação**
+5. Selecione a pasta `extension/`
+
+A extensão permite:
+- Verificação automática da página atual;
+- Checagem manual de URLs e destinatários de e-mail;
+- Exibição de detalhes técnicos e níveis de risco.
+
+---
+
+## ⚙️ Estrutura do Projeto
 
 ```
 TCC-Secure/
-├── extension/              # Extensão de navegador
-│   ├── manifest.json       # Configuração Manifest V3
-│   ├── src/
-│   │   ├── popup.html      # Interface do popup
-│   │   ├── popup.js        # Lógica do popup
-│   │   ├── content-script.js  # Captura de e-mails
-│   │   ├── background.js   # Service worker
-│   │   └── styles.css      # Estilos
-│   └── assets/
-│       └── icon-128.png    # Ícone da extensão
-├── server/                 # Backend Node.js
-│   ├── index.js            # Servidor principal
-│   ├── routes/             # Rotas de API
-│   │   ├── virustotal.js
-│   │   ├── phishtank.js
-│   │   ├── safebrowsing.js
-│   │   ├── spamhaus.js
-│   │   └── emailReader.js
-│   └── lib/                # Bibliotecas
-│       ├── api-normalizer.js  # Normalização de respostas
-│       ├── decision.js     # Algoritmo de decisão
-│       └── logger.js       # Sistema de logs
-├── scripts/
-│   └── build-extension.js  # Script de empacotamento
-├── logs/                   # Logs (gerado automaticamente)
-│   └── notas.log
-├── README.md               # Este arquivo
-├── NOTAS.txt               # Explicações detalhadas
-├── EXEMPLOS_TESTES.md      # URLs de teste
-├── .env.example            # Exemplo de variáveis
-├── .env                    # Credenciais (NÃO COMMITADO)
-└── package.json            # Dependências
-
+ ├── server/
+ │   ├── routes/         # Rotas de integração com as APIs externas
+ │   ├── lib/            # Normalizadores, logger e decisão
+ │   └── index.js        # Servidor principal (backend)
+ ├── extension/          # Códigos da extensão Chrome
+ ├── public/             # Dashboard e assets
+ ├── scripts/            # Scripts utilitários (build da extensão)
+ ├── .env.example        # Exemplo de configuração de credenciais
+ └── README.md           # Documentação do projeto
 ```
 
 ---
 
-## 🔒 Segurança e Boas Práticas
+## 🧩 Funcionalidades
 
-### NUNCA faça:
-- ❌ Incluir credenciais no código
-- ❌ Commitar o arquivo `.env`
-- ❌ Compartilhar suas chaves de API
-- ❌ Testar com URLs de phishing reais
-
-### SEMPRE faça:
-- ✅ Usar `.env` para credenciais
-- ✅ Verificar que `.gitignore` inclui `.env`
-- ✅ Usar GitHub Secrets em repositórios públicos
-- ✅ Respeitar limites de rate das APIs
-- ✅ Mencionar uso educacional ao solicitar APIs
+✅ Verificação de segurança em tempo real (URLs e e-mails)  
+✅ Exibição visual com níveis de alerta:  
+- 🟢 **Seguro**  
+- 🟡 **Atenção (Suspeito)**  
+- 🔴 **Perigoso (Phishing detectado)**  
+✅ Interface integrada ao navegador via extensão  
+✅ Sistema de decisão baseado em consenso entre múltiplas APIs  
+✅ Logs detalhados e auditoria no backend  
 
 ---
 
-## 📚 Scripts Disponíveis
+## 🧑‍💻 Autor
 
-```bash
-npm run dev              # Inicia servidor em modo desenvolvimento
-npm run build-extension  # Gera .zip da extensão
-npm run test             # Executa testes unitários
-npm run lint             # Verifica qualidade do código
-```
+**Luan Ladeira Victoni**  
+📘 Projeto de Conclusão de Curso — UNIP (Ciência da Computação, 2025)  
+🔗 GitHub: [github.com/luanvictoni](https://github.com/luanvictoni)
 
 ---
 
-## 🐛 Troubleshooting
+## 🛠️ Licença
 
-### Erro: "API Key não configurada"
-- Verifique se o arquivo `.env` existe
-- Confirme que as chaves estão corretas
-- Reinicie o servidor após editar `.env`
-
-### Erro: "Credenciais inválidas"
-- Verifique se as chaves de API estão ativas
-- Confirme que não expirou o período de teste
-- Verifique limites de rate (requisições/dia)
-
-### Extensão não aparece
-- Verifique se o "Modo do desenvolvedor" está ativo
-- Recarregue a extensão em `chrome://extensions/`
-- Verifique erros no console da extensão
-
-### Backend não conecta
-- Confirme que a porta 3000 está livre
-- Verifique firewall/antivírus
-- Tente mudar a porta no `.env` (variável PORT)
-
----
-
-## 📖 Documentação Adicional
-
-- **NOTAS.txt**: Explicações detalhadas de cada arquivo
-- **EXEMPLOS_TESTES.md**: URLs públicas para testes
-- Documentação inline: Cada arquivo contém comentários explicativos
-
----
-
-## 📞 Suporte Acadêmico
-
-Este é um projeto de TCC com fins educacionais.
-
-**Desenvolvedor:** Luan Ladeira Victoni  
-**Orientador:** [Nome do orientador]  
-**Instituição:** UNIP - Universidade Paulista  
-**Curso:** Ciências da Computação  
-**Ano:** 2025
-
----
-
-## 📄 Licença
-
-Este projeto é desenvolvido para fins acadêmicos (TCC).
-
----
-
-## 🙏 Agradecimentos
-
-- APIs utilizadas: VirusTotal, PhishTank, Google Safe Browsing, Spamhaus
-- Comunidade open-source
-- Orientadores e professores da UNIP
-
----
-
-**Commit Inicial Sugerido:**
-```bash
-git add .
-git commit -m "feat: init TCC Secure - extension + backend + docs"
-git push origin main
-```
+Este projeto é de uso acadêmico e educativo.  
+© 2025 — Luan Ladeira Victoni. Todos os direitos reservados.

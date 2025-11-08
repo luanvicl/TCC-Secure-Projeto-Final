@@ -1,93 +1,261 @@
-// TCC Secure - Normalizador de Respostas de APIs
-// Autor: Luan Ladeira Victoni
-// Padroniza respostas de diferentes APIs em formato único
-
 class ApiNormalizer {
-  /**
-   * Normaliza resposta do VirusTotal
-   * @param {Object} vtResponse - Resposta bruta da API VirusTotal
-   * @returns {Object} - Resposta normalizada
-   */
+  // --- VIRUSTOTAL ---
   static normalizeVirusTotal(vtResponse) {
-    if (!vtResponse || vtResponse.response_code !== 1) {
+    if (!vtResponse || !vtResponse.data) {
       return {
         source: 'VirusTotal',
         status: 'ok',
-        data: {
-          positives: 0,
-          total: 0,
-          message: 'URL não encontrada na base de dados'
-        },
+        data: { positives: 0, total: 0, message: 'URL não encontrada na base de dados' },
         timestamp: new Date().toISOString()
       };
     }
+
+    const attr = vtResponse.data.attributes || {};
+    const stats = attr.last_analysis_stats || {};
+    const malicious = stats.malicious || 0;
+    const suspicious = stats.suspicious || 0;
+    const positives = malicious + suspicious;
+    const total = Object.values(stats).reduce((sum, val) => sum + val, 0);
 
     return {
       source: 'VirusTotal',
       status: 'ok',
       data: {
-        positives: vtResponse.positives || 0,
-        total: vtResponse.total || 0,
-        scan_date: vtResponse.scan_date,
-        permalink: vtResponse.permalink,
-        message: `${vtResponse.positives || 0} engines marcaram como malicioso`
+        positives,
+        total,
+        malicious,
+        suspicious,
+        message:
+          positives > 0
+            ? `${positives} motores detectaram ameaça (${malicious} malicioso, ${suspicious} suspeito)`
+            : 'Nenhuma ameaça detectada'
       },
       timestamp: new Date().toISOString()
     };
   }
 
-  /**
-   * Normaliza resposta do PhishTank
-   * @param {Object} ptResponse - Resposta bruta da API PhishTank
-   * @returns {Object} - Resposta normalizada
-   */
-  static normalizePhishTank(ptResponse) {
-    if (!ptResponse || !ptResponse.results) {
+  // --- ABSTRACT API ---
+  static normalizeAbstractAPI(abstractResults) {
+    if (!abstractResults?.length) {
+      return { source: 'AbstractAPI', status: 'ok', data: { emails: [] }, timestamp: new Date().toISOString() };
+    }
+
+    const emails = abstractResults.map(result => {
+      if (result.error) {
+        return {
+          email: result.email,
+          exists: false,
+          safetyLevel: 'yellow',
+          safetyText: 'Erro ao verificar',
+          domain: result.email.split('@')[1],
+          details: { error: result.message }
+        };
+      }
+
+      const statusDetail = result.email_deliverability?.status_detail || 'unknown';
+      const score = parseFloat(result.email_quality?.score || 0);
+      const email = result.email_address || result.email || 'desconhecido';
+
+      let exists = false;
+      let safetyLevel = 'yellow';
+      let safetyText = 'Desconhecido';
+
+      if (['valid_email', 'high_traffic_email'].includes(statusDetail)) {
+        exists = true;
+        safetyLevel = 'green';
+        safetyText = 'Seguro';
+      } else if (['invalid_mailbox', 'invalid_format'].includes(statusDetail)) {
+        exists = false;
+        safetyLevel = 'yellow';
+        safetyText = 'E-mail inválido ou caixa inexistente';
+      } else if (statusDetail === 'undeliverable' && score === 0) {
+        exists = false;
+        safetyLevel = 'red';
+        safetyText = 'E-mail de alto risco';
+      } else {
+        exists = false;
+        safetyLevel = 'yellow';
+        safetyText = 'Não foi possível confirmar';
+      }
+
       return {
-        source: 'PhishTank',
+        email,
+        exists,
+        safetyLevel,
+        safetyText,
+        domain: email.split('@')[1],
+        details: { score, status_detail: statusDetail }
+      };
+    });
+
+    return { source: 'AbstractAPI', status: 'ok', data: { emails }, timestamp: new Date().toISOString() };
+  }
+
+  // --- VERIFALIA ---
+  static normalizeVerifalia(verifaliaResults) {
+    if (!verifaliaResults?.length) {
+      return { source: 'Verifalia', status: 'ok', data: { emails: [] }, timestamp: new Date().toISOString() };
+    }
+
+    const emails = verifaliaResults.map(result => {
+      const entry = result.entries?.data?.[0] || result.data?.[0] || result;
+      const email = entry.emailAddress || entry.inputData || result.email || 'desconhecido';
+      const classification = entry.classification || result.classification || 'Unknown';
+      const hasInternationalDomain = entry.hasInternationalDomainName || result.hasInternationalDomainName || false;
+      const status = entry.status || result.status || '';
+
+      let exists = false;
+      let safetyLevel = 'yellow';
+      let safetyText = 'Desconhecido';
+
+      switch (classification) {
+        case 'Deliverable':
+          exists = true;
+          safetyLevel = 'green';
+          safetyText = 'E-mail existente e seguro';
+          break;
+        case 'Undeliverable':
+          exists = false;
+          safetyLevel = 'yellow';
+          safetyText = status === 'MailboxDoesNotExist'
+            ? 'Caixa de e-mail não existe'
+            : 'E-mail não existente';
+          break;
+        case 'Unknown':
+          exists = false;
+          safetyLevel = 'yellow';
+          safetyText = 'Não foi possível confirmar';
+          break;
+        case 'Risky':
+          exists = true;
+          safetyLevel = 'red';
+          safetyText = 'E-mail potencialmente perigoso';
+          break;
+        default:
+          safetyLevel = 'yellow';
+          safetyText = 'Classificação desconhecida';
+      }
+
+      if (hasInternationalDomain && safetyLevel === 'green') {
+        safetyLevel = 'red';
+        safetyText = 'Domínio internacional suspeito (possível phishing)';
+      }
+
+      return {
+        email,
+        exists,
+        safetyLevel,
+        safetyText,
+        domain: email.split('@')[1],
+        hasInternationalDomain,
+        details: { classification, status, hasInternationalDomain }
+      };
+    });
+
+    return { source: 'Verifalia', status: 'ok', data: { emails }, timestamp: new Date().toISOString() };
+  }
+
+  // --- EMAIL LIST VERIFY ---
+  static normalizeEmailListVerify(emailListResults) {
+    if (!emailListResults?.length) {
+      return {
+        source: 'EmailListVerify',
         status: 'ok',
-        data: {
-          in_database: false,
-          verified: false,
-          message: 'URL não encontrada na base de phishing'
-        },
+        data: { emails: [] },
         timestamp: new Date().toISOString()
       };
     }
 
-    const result = ptResponse.results;
+    const emails = emailListResults.map(result => {
+      if (result.error) {
+        return {
+          email: result.email,
+          exists: false,
+          safetyLevel: 'yellow',
+          safetyText: 'Erro ao verificar',
+          domain: result.email.split('@')[1],
+          details: { error: result.message }
+        };
+      }
+
+      const email = result.email || 'desconhecido';
+      const resultCode = result.result?.toLowerCase?.() || 'unknown';
+      const internal = result.internalResult?.toLowerCase?.() || '';
+      const isRole = result.isRole || false;
+      const isFree = result.isFree || false;
+
+      let exists = false;
+      let safetyLevel = 'yellow';
+      let safetyText = 'Desconhecido';
+
+      switch (resultCode) {
+        case 'ok':
+        case 'ok_for_all':
+        case 'valid':
+          exists = true;
+          safetyLevel = 'green';
+          safetyText = 'E-mail válido e seguro';
+          break;
+        case 'unknown':
+        case 'invalid':
+        case 'dead_server':
+        case 'invalid_mx':
+          exists = false;
+          safetyLevel = 'yellow';
+          safetyText = 'E-mail não confirmado ou servidor instável';
+          break;
+        case 'disposable':
+          exists = false;
+          safetyLevel = 'yellow';
+          safetyText = 'E-mail temporário';
+          break;
+        case 'spamtrap':
+        case 'abuse':
+        case 'do_not_mail':
+          exists = false;
+          safetyLevel = 'red';
+          safetyText = 'E-mail perigoso ou armadilha de spam';
+          break;
+        default:
+          if (internal === 'mailbox_ok') {
+            exists = true;
+            safetyLevel = 'green';
+            safetyText = 'E-mail válido e ativo';
+          }
+      }
+
+      return {
+        email,
+        exists,
+        safetyLevel,
+        safetyText,
+        domain: email.split('@')[1],
+        details: {
+          result: resultCode,
+          internalResult: internal,
+          isRole,
+          isFree
+        }
+      };
+    });
+
     return {
-      source: 'PhishTank',
+      source: 'EmailListVerify',
       status: 'ok',
-      data: {
-        in_database: result.in_database || false,
-        verified: result.verified || false,
-        phish_id: result.phish_id,
-        message: result.in_database
-          ? (result.verified ? 'URL VERIFICADA como phishing' : 'URL suspeita (não verificada)')
-          : 'URL não encontrada na base de phishing'
-      },
+      data: { emails },
       timestamp: new Date().toISOString()
     };
   }
 
-  /**
-   * Normaliza resposta do Google Safe Browsing
-   * @param {Object} sbResponse - Resposta bruta da API Safe Browsing
-   * @returns {Object} - Resposta normalizada
-   */
+  // --- SAFE BROWSING ---
   static normalizeSafeBrowsing(sbResponse) {
-    const hasMatches = sbResponse && sbResponse.matches && sbResponse.matches.length > 0;
+    const hasMatches = sbResponse?.matches?.length > 0;
 
     if (!hasMatches) {
       return {
         source: 'SafeBrowsing',
         status: 'ok',
-        data: {
-          threat_detected: false,
-          threat_type: null,
-          message: 'Nenhuma ameaça detectada'
-        },
+        data: { threat_detected: false, message: 'Nenhuma ameaça detectada' },
         timestamp: new Date().toISOString()
       };
     }
@@ -99,32 +267,21 @@ class ApiNormalizer {
       data: {
         threat_detected: true,
         threat_type: match.threatType,
-        platform_type: match.platformType,
-        threat_entry_type: match.threatEntryType,
         message: `Ameaça detectada: ${match.threatType}`
       },
       timestamp: new Date().toISOString()
     };
   }
 
-  /**
-   * Normaliza resposta do Spamhaus
-   * @param {Object} shResponse - Resposta bruta da API Spamhaus
-   * @returns {Object} - Resposta normalizada
-   */
+  // --- SPAMHAUS ---
   static normalizeSpamhaus(shResponse) {
-    // Spamhaus retorna diferentes formatos dependendo da API
-    // Ajustar conforme documentação específica
-    
-    const isListed = shResponse && shResponse.listed === true;
-
+    const listed = shResponse?.listed === true;
     return {
       source: 'Spamhaus',
       status: 'ok',
       data: {
-        listed: isListed,
-        list_name: shResponse?.list_name || null,
-        message: isListed
+        listed,
+        message: listed
           ? `Domínio listado em ${shResponse.list_name || 'blacklist'}`
           : 'Domínio não encontrado em blacklists'
       },
@@ -132,53 +289,24 @@ class ApiNormalizer {
     };
   }
 
-  /**
-   * Cria resposta para erro
-   * @param {string} source - Nome do serviço
-   * @param {Error} error - Objeto de erro
-   * @returns {Object} - Resposta normalizada de erro
-   */
+  // --- ERROS ---
   static normalizeError(source, error) {
     let message = 'Erro desconhecido';
-
     if (error.response) {
-      // Erro da API
-      if (error.response.status === 401 || error.response.status === 403) {
-        message = 'Credenciais inválidas ou não configuradas. Verifique o arquivo .env';
-      } else if (error.response.status === 429) {
-        message = 'Limite de requisições excedido (rate limit)';
-      } else {
-        message = `Erro da API: ${error.response.status}`;
-      }
-    } else if (error.request) {
-      message = 'Erro de rede: não foi possível conectar à API';
-    } else {
-      message = error.message || 'Erro ao processar requisição';
-    }
+      if ([401, 403].includes(error.response.status)) message = 'Credenciais inválidas';
+      else if (error.response.status === 429) message = 'Limite de requisições excedido';
+      else message = `Erro da API: ${error.response.status}`;
+    } else if (error.request) message = 'Erro de rede';
+    else message = error.message || 'Erro ao processar requisição';
 
-    return {
-      source,
-      status: 'error',
-      data: {
-        message
-      },
-      error: error.message,
-      timestamp: new Date().toISOString()
-    };
+    return { source, status: 'error', data: { message }, error: error.message, timestamp: new Date().toISOString() };
   }
 
-  /**
-   * Cria resposta para API não configurada
-   * @param {string} source - Nome do serviço
-   * @returns {Object} - Resposta normalizada
-   */
   static normalizeNotConfigured(source) {
     return {
       source,
       status: 'not_configured',
-      data: {
-        message: `API ${source} não está configurada. Configure a chave no arquivo .env`
-      },
+      data: { message: `API ${source} não configurada` },
       timestamp: new Date().toISOString()
     };
   }

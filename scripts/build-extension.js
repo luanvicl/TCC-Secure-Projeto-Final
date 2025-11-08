@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
-// TCC Secure - Script de Build da Extensão
-// Autor: Luan Ladeira Victoni
-// Empacota a extensão em arquivo .zip para instalação
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import archiver from 'archiver';
 
-const fs = require('fs');
-const path = require('path');
-const archiver = require('archiver');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const EXTENSION_DIR = path.join(__dirname, '../extension');
 const OUTPUT_DIR = path.join(__dirname, '../dist');
